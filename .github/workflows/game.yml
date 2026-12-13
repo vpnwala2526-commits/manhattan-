@@ -1,0 +1,61 @@
+name: Build NYC Game
+on:
+  push:
+    paths:
+      - "nyc-game.zip"
+      - "tony.zip"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip kholo
+        run: |
+          mkdir game
+          unzip -q nyc-game.zip -d game
+      - name: Tony ka 3D model (agar tony.zip upload kiya ho)
+        run: |
+          if [ -f tony.zip ]; then
+            mkdir -p game/models/tony
+            unzip -q tony.zip -d game/models/tony
+            find game/models -type f | head -20
+          fi
+      - name: Manhattan ka map data banao
+        run: |
+          mkdir -p game/data
+          python3 game/tools/fetch_osm.py game/data/midtown.dat
+          ls -la game/data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project
+          path: game
+  export:
+    needs: data
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: project
+          path: game
+      - name: Android APK export
+        env:
+          HOME: /root
+        run: |
+          cd game
+          mkdir -p build
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore /tmp/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=/tmp/debug.keystore
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          timeout 300 godot --headless --import || true
+          godot --headless --verbose --export-debug "Android" build/manhattan-hero.apk
+          ls -la build
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: game-${{ github.run_number }}
+          name: Manhattan Hero ${{ github.run_number }}
+          files: game/build/manhattan-hero.apk
