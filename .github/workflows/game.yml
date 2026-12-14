@@ -52,7 +52,14 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           timeout 300 godot --headless --import || true
-          godot --headless --verbose --export-debug "Android" build/manhattan-hero.apk
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/debug.keystore
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+          godot --headless --verbose --export-release "Android" build/manhattan-hero.apk || true
+          if [ ! -s build/manhattan-hero.apk ]; then
+            echo "Release export fail hua, debug se bana raha hoon"
+            godot --headless --verbose --export-debug "Android" build/manhattan-hero.apk
+          fi
           ls -la build
       - uses: softprops/action-gh-release@v2
         with:
